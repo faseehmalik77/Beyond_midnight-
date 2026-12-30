@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title>
+<style>body{background:#08060a;color:#f6e7c1;font:16px sans-serif;max-width:600px;margin:auto;padding:16px}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;font:inherit}</style>
+<form id="in"><h2>Admin sign in</h2><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button>Sign in</button></form>
+<div id="app" hidden><h2>Add or edit a person</h2><form id="f"><input id="n" placeholder="Name"><input id="c" placeholder="Access code (leave empty to keep old one)"><textarea id="m" placeholder="Greeting message"></textarea><textarea id="s" placeholder="Secret surprise message"></textarea><label><input type="checkbox" id="a" checked style="width:auto"> Enabled</label><button>Save</button></form><h2>People</h2><div id="list"></div><h2>Recent access</h2><div id="log"></div></div>
+<script src="config.js"></script>
+<script>
+const $=i=>document.getElementById(i);let tk;
+const run=async fn=>{try{await fn()}catch(e){alert(e.message)}};
+const el=(tag,text,click)=>{const e=document.createElement(tag);e.textContent=text;e.onclick=click;return e};
+async function load(){const d=await rpc('admin_data',{},tk);$('app').hidden=false;$('in').hidden=true;
+ $('list').replaceChildren(...d.people.flatMap(p=>[el('button',`Edit ${p.name}${p.active?'':' (disabled)'}`,()=>{$('n').value=p.name;$('c').value='';$('m').value=p.message;$('s').value=p.surprise;$('a').checked=p.active;scrollTo(0,0)}),el('button',`Remove ${p.name}`,()=>confirm('Remove '+p.name+'?')&&run(async()=>{await rpc('admin_delete',{p_id:p.id},tk);await load()}))]));
+ $('log').replaceChildren(...d.log.map(l=>el('p',`${l.name}: ${l.ok?'opened':'denied'}, ${new Date(l.at).toLocaleString()}`)))}
+$('in').onsubmit=e=>{e.preventDefault();run(async()=>{const r=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:$('em').value,password:$('pw').value})});const d=await r.json();if(!r.ok)throw new Error('Sign in failed');tk=d.access_token;await load()})};
+$('f').onsubmit=e=>{e.preventDefault();run(async()=>{await rpc('admin_save',{p_name:$('n').value,p_code:$('c').value,p_message:$('m').value,p_surprise:$('s').value,p_active:$('a').checked},tk);$('f').reset();await load()})};
+</script>
